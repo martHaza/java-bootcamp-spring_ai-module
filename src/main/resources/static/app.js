@@ -82,7 +82,11 @@ function renderMessage(message) {
     wrapper.className = `msg ${message.role.toLowerCase()}`;
     const role = document.createElement('div');
     role.className = 'role';
-    role.textContent = message.role;
+    if (message.role === "USER") {
+        role.textContent = "👩🏼‍🦱 You";
+    } else {
+        role.textContent = "🛸 Grandpa Walt";
+    }
     const body = document.createElement('div');
     body.textContent = message.content;
     wrapper.append(role, body);
