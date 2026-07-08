@@ -1,15 +1,21 @@
 package com.accenture.springai_bootcamp_demo.client;
 
+import com.accenture.springai_bootcamp_demo.config.OpenRouterProperties;
 import com.accenture.springai_bootcamp_demo.entity.ChatMessage;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.accenture.springai_bootcamp_demo.tools.ConspiracyTools;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
-import org.springframework.web.client.HttpClientErrorException;
 
 /**
  * Thin client over the OpenRouter chat completions API, backed by Spring AI's
@@ -19,19 +25,30 @@ import org.springframework.web.client.HttpClientErrorException;
 @Slf4j
 @Component
 public class OpenRouterClient {
-    //TODO add OpenRouter client and config dependency injection
 
+    private final ChatClient chatClient;
+    private final OpenRouterProperties properties;
+
+    public OpenRouterClient(ChatClient.Builder chatClientBuilder, OpenRouterProperties properties,
+                            ConspiracyTools conspiracyTools) {
+        this.properties = properties;
+        this.chatClient = chatClientBuilder
+                .defaultSystem(properties.systemPrompt())
+                .defaultTools(conspiracyTools)
+                .build();
+    }
 
     public String complete(List<ChatMessage> history) {
-        requireApiKey();
         String reply = call(history);
         return extractContent(reply);
     }
 
     private String call(List<ChatMessage> history) {
         try {
-            //TODO: add OpenRouter call
-            throw new OpenRouterException("Functionality is not yet implemented!");
+            return chatClient.prompt()
+                    .messages(toSpringMessages(history))
+                    .call()
+                    .content();
         } catch (OpenRouterException ex) {
             throw ex;
         } catch (RuntimeException ex) {
@@ -40,16 +57,27 @@ public class OpenRouterClient {
         }
     }
 
-    //TODO: use helper methods for more readable code
+    private List<Message> toSpringMessages(List<ChatMessage> history) {
+        List<Message> messages = new ArrayList<>();
+        for (ChatMessage chatMessage : history) {
+            messages.add(toSpringMessage(chatMessage));
+        }
+        return messages;
+    }
+
+    private Message toSpringMessage(ChatMessage chatMessage) {
+        String content = chatMessage.getContent();
+        return switch (chatMessage.getRole()) {
+            case USER -> new UserMessage(content);
+            case ASSISTANT -> new AssistantMessage(content);
+            case SYSTEM -> new SystemMessage(content);
+        };
+    }
 
     private String extractContent(String content) {
         if (!StringUtils.hasText(content)) {
             throw new OpenRouterException("OpenRouter returned an empty response");
         }
         return content.trim();
-    }
-
-    private void requireApiKey() {
-        //TODO: validate against OpenRouter config
     }
 }
